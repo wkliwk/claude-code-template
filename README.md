@@ -112,6 +112,24 @@ Each agent has defined responsibilities, idle behavior (what to do when there is
 
 ---
 
+## Verify-Done Close Gate (optional)
+
+`hooks/verify-done-gate.sh` is an opt-in PreToolUse hook that stops an agent from closing a GitHub issue without real proof. Unlike a flag-file check (which an agent can fake with `touch`), it asks GitHub: the issue must have a comment whose body starts with `## Verify Done`, posted by the authenticated `gh` user.
+
+Covered close paths: `mcp__github__update_issue` with `state: "closed"`, `gh issue close N [--repo o/r | -R o/r]`, and `gh api -X PATCH repos/o/r/issues/N -f state=closed`. Everything else (`gh issue list`, title/body edits, reopen) is untouched.
+
+Install: copy the script somewhere stable (e.g. `~/.claude/hooks/`), make it executable, and register it using the `verify-done-gate` entry in `settings.json.example`. Requires `jq` and an authenticated `gh`.
+
+| Env var | Effect |
+|---|---|
+| `VERIFY_DONE_STRICT=1` | Block when `gh` is unauthenticated or unreachable (default: warn and allow) |
+| `VERIFY_DONE_SKIP=<N>` | Emergency bypass for issue N (comma list ok); always logged |
+| `VERIFY_DONE_LOG` | Log file path (default `~/.claude/verify-done-gate.log`) |
+
+Post proof with `gh issue comment N --body "## Verify Done ..."`, then close. Run the tests with `bash hooks/tests/verify-done-gate.test.sh` (uses a stub `gh`, never calls GitHub).
+
+---
+
 ## Project Boards
 
 | Board | Purpose |
@@ -174,6 +192,7 @@ claude-code-template/
 │   ├── docs/                ← architecture, design system, quota fallback
 │   └── tasks.json.example   ← task queue format
 ├── memory/                  ← memory file templates
+├── hooks/                   ← opt-in verify-done close gate + tests
 ├── usage-monitor/           ← token quota scripts
 ├── ollama-proxy/            ← free model proxy (LiteLLM)
 ├── launchd/                 ← macOS auto-start plist
